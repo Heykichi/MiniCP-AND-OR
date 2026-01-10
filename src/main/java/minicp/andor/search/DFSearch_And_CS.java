@@ -13,8 +13,11 @@
  * Copyright (c)  2018. by Laurent Michel, Pierre Schaus, Pascal Van Hentenryck
  */
 
-package minicp.ANDOR;
+package minicp.andor.search;
 
+import minicp.andor.Branch;
+import minicp.andor.SlicedTable;
+import minicp.andor.SubBranch;
 import minicp.engine.core.IntVar;
 import minicp.engine.core.Solver;
 import minicp.search.DFSListener;
@@ -30,7 +33,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
-import static minicp.ANDOR.SlicedTable.computeSlicedTable;
+import static minicp.andor.SlicedTable.computeSlicedTable;
 
 /**
  * Depth First Search Branch and Bound implementation
@@ -119,6 +122,15 @@ public class DFSearch_And_CS {
         dfsListeners.forEach(l -> l.branch(parentId, nodeId, position, nChilds));
     }
 
+    /**
+     * Start the AND/OR depth-first search (DFS), updating the search statistics
+     * and generating solutions, if applicable.
+     *
+     * @param statistics the object that tracks metrics during the search process.
+     * @param solutionsLimit the maximum number of solutions to find before stoping the search.
+     * @param showSolutions a flag indicating whether to output the solutions during the search.
+     * @return the updated {@link SearchStatistics} instance containing metrics on the search execution.
+     */
     private SearchStatistics solve( SearchStatistics statistics, int solutionsLimit, boolean showSolutions) {
         this.showSolutions = showSolutions;
         currNodeId = 0;
@@ -149,9 +161,19 @@ public class DFSearch_And_CS {
         return statistics;
     }
 
+    /**
+     * Processes solutions generated during the search.
+     * Optionally, it displays the solutions if the corresponding flag is enabled.
+     *
+     * @param statistics the object that tracks metrics during the search process.
+     * @param slicedTables a list of precomputed sliced tables providing data for solution computation.
+     * @param solutionsLimit the maximum number of solutions to process before terminating.
+     */
     private void processSolutions(SearchStatistics statistics, List<SlicedTable> slicedTables, int solutionsLimit) {
+        // Compute the sliced tables in a list of solutions
         List<Map<Integer, Integer>> listSolutions = computeSlicedTable(slicedTables, solutionsLimit);
         statistics.setSolutions(listSolutions);
+        // Optionally, fix the variables and execute onSolution() for each solutions
         if (showSolutions){
             Set<IntVar> vars = this.cp.getGraphWithStart().getStateVariables();
             int n_solutions = 0;
@@ -203,6 +225,12 @@ public class DFSearch_And_CS {
         return solve(statistics, Integer.MAX_VALUE, true);
     }
 
+    /**
+     * Constructs and returns a map representing a pattern of fixed variables and their assigned values.
+     *
+     * @return a map where keys are the identifiers of fixed variables and values are their
+     *         corresponding fixed values, or {@code null} if no variables are fixed.
+     */
     public Map<Integer, Integer> getPattern() {
         Map<Integer, Integer> pattern = new HashMap<>();
         for (IntVar vars : this.cp.getGraphWithStart().getStateVariables()){
@@ -214,12 +242,28 @@ public class DFSearch_And_CS {
         return pattern;
     }
 
+    /**
+     * Represents the results of a search process, including the number of solutions
+     * found and the associated processed data in the form of sliced tables.
+     */
     public record Solutions(int nSolutions, List<SlicedTable> slicedTables) {}
 
+
+    /**
+     * Performs an AND/OR depth-first search (DFS) traversal in the search tree, processing AND/OR branches
+     * and updating the search statistics based on the given parameters.
+     *
+     * @param statistics the object that tracks metrics during the search process
+     * @param parentId the identifier of the parent node in the search tree
+     * @param position the current position of the branch in the search tree
+     * @param solutionsLimit the maximum number of solutions to find before halting the search
+     * @return an instance of {@link Solutions}, containing the number of solutions found and the associated sliced tables.
+     */
     private Solutions dfs(SearchStatistics statistics, int parentId, int position, int solutionsLimit) {
         Objects.requireNonNull(this.branching, "No branching instruction");
         Objects.requireNonNull(this.treeBuilding, "No tree building instruction");
 
+        // Get the next branch to process
         Branch branch = treeBuilding.get();
         if (branch == null) {
             if (cp.getGraphWithStart().solutionFound()){
@@ -229,12 +273,11 @@ public class DFSearch_And_CS {
             }
         }
 
+        // Following the branch, start its process
         Solutions solutions;
         if (branch.getVariables() != null && !branch.getVariables().isEmpty()) {
-//            System.out.println("OR");
             solutions = processOrBranch(branch, statistics, parentId, position, solutionsLimit);
         } else if (branch.getBranches() != null && !branch.getBranches().isEmpty()){
-//            System.out.println("AND");
             solutions = processAndBranch(branch, statistics, parentId, position, solutionsLimit);
         } else {
             throw new IllegalArgumentException("No branch available");
@@ -242,17 +285,30 @@ public class DFSearch_And_CS {
         return solutions;
     }
 
+    /**
+     * Processes an AND branch of the search tree by iterating through its subbranches,
+     * applying depth-first search (DFS) strategies, and updating search statistics.
+     *
+     * @param branch the current branch of the search tree to process, containing its variables and subbranches
+     * @param statistics the object that tracks metrics during the search process
+     * @param parentId the identifier of the parent node in the search tree
+     * @param position the current position of the branch in the search tree
+     * @param solutionsLimit the maximum number of solutions to find before halting the search
+     * @return an instance of {@link Solutions}, containing the number of solutions found and the associated sliced tables.
+     */
     private Solutions processAndBranch(Branch branch, SearchStatistics statistics, int parentId, int position, int solutionsLimit){
         statistics.incrAndNodes();
         int pos = 0;
         final int[] nSolutions = {1};
         List<List<SlicedTable>> subSolutions = new ArrayList<>();
         AtomicReference<Boolean> breaking = new AtomicReference<>(false);
+        // Process each subbranch
         for (SubBranch B : branch.getBranches()) {
             final int p = pos;
             sm.withNewState(() -> {
                 this.cp.getGraphWithStart().newState(B.getVariables());
                 Solutions newST ;
+                // Adjusts the limit of solutions
                 int limit = solutionsLimit;
                 if (solutionsLimit != Integer.MAX_VALUE) {
                     if (nSolutions[0] >= solutionsLimit) {
@@ -261,6 +317,7 @@ public class DFSearch_And_CS {
                         limit = (int) Math.ceil((double) solutionsLimit / nSolutions[0]);
                     }
                 }
+                // Recursively process the variables of the subbranch
                 if (B.getToFix()) {
                     newST = processOrBranch(new Branch(B.getVariables()), statistics, parentId, position, limit);
                 } else {
@@ -281,8 +338,20 @@ public class DFSearch_And_CS {
         return new Solutions(nSolutions[0], new ArrayList<SlicedTable>(List.of(new SlicedTable(getPattern(), subSolutions))));
     }
 
+    /**
+     * Processes an OR branch of the search tree by evaluating its variables and subbranches,
+     * applying the branching strategies, and updating search statistics as solutions are found.
+     *
+     * @param branch the current branch of the search tree to process, containing its variables and subbranches
+     * @param statistics the object that tracks metrics during the search process
+     * @param parentId the identifier of the parent node in the search tree
+     * @param position the current position of the branch in the search tree
+     * @param solutionsLimit the maximum number of solutions to find before halting the search
+     * @return an instance of {@link Solutions}, containing the number of solutions found and the associated sliced tables.
+     */
     private Solutions processOrBranch(Branch branch, SearchStatistics statistics, int parentId, int position, int solutionsLimit){
         final int nodeId = currNodeId++;
+        // Get the branching Procedure to reduce a variable domaine
         Procedure[] branches = new Procedure[0];
         if (branch.getVariables() != null){
             branches = this.branching.apply(branch.getVariables());
@@ -290,8 +359,8 @@ public class DFSearch_And_CS {
         }
         int pos = 0;
         List<SlicedTable> sols = new ArrayList<>();
+        // Check for a solution or an AND branch
         if (branches.length == 0) {
-            // SOLUTION
             if (cp.getGraphWithStart().solutionFound()){
                 sols.add(new SlicedTable(getPattern()));
                 return new Solutions(1, sols);
@@ -309,6 +378,7 @@ public class DFSearch_And_CS {
             }
             return null;
         } else {
+            // Process the variables of the branch
             final int[] nSolutions = {0};
             for (Procedure b : branches) {
                 if (sols.size() >= solutionsLimit) {
@@ -318,12 +388,14 @@ public class DFSearch_And_CS {
                 final int p = pos;
                 sm.withNewState(() -> {
                     try {
+                        // Apply the Procedure
                         statistics.incrNodes();
                         b.call();
                         int limite = solutionsLimit;
                         if (solutionsLimit != Integer.MAX_VALUE) {
                             limite = solutionsLimit-nSolutions[0];
                         }
+                        // Continue the recursive search
                         Solutions newST = processOrBranch(branch,statistics, nodeId, p, limite);
                         if (newST != null) {
                             sols.addAll(newST.slicedTables);

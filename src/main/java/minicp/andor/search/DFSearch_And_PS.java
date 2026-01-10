@@ -13,8 +13,10 @@
  * Copyright (c)  2018. by Laurent Michel, Pierre Schaus, Pascal Van Hentenryck
  */
 
-package minicp.ANDOR;
+package minicp.andor.search;
 
+import minicp.andor.Branch;
+import minicp.andor.SubBranch;
 import minicp.engine.core.IntVar;
 import minicp.engine.core.Solver;
 import minicp.search.DFSListener;
@@ -115,6 +117,15 @@ public class DFSearch_And_PS {
         dfsListeners.forEach(l -> l.branch(parentId, nodeId, position, nChilds));
     }
 
+    /**
+     * Start the AND/OR depth-first search (DFS), updating the search statistics
+     * and generating solutions, if applicable.
+     *
+     * @param statistics the object that tracks metrics during the search process.
+     * @param solutionsLimit the maximum number of solutions to find before stoping the search.
+     * @param showSolutions a flag indicating whether to output the solutions during the search.
+     * @return the updated {@link SearchStatistics} instance containing metrics on the search execution.
+     */
     public SearchStatistics solve(SearchStatistics statistics, int solutionsLimit, boolean showSolutions) {
         currNodeId = 0;
         this.showSolutions = showSolutions;
@@ -150,22 +161,32 @@ public class DFSearch_And_PS {
         return solve(statistics, Integer.MAX_VALUE,true);
     }
 
-
+    /**
+     * Performs an AND/OR depth-first search (DFS) traversal in the search tree, processing AND/OR branches
+     * and updating the search statistics based on the given parameters.
+     *
+     * @param statistics the object that tracks metrics during the search process.
+     * @param parentId the identifier of the parent node in the search tree
+     * @param position the current position of the branch in the search tree
+     * @param andLevel the current AND level in the search tree, used to differentiate between levels in an AND/OR structure
+     * @param solutionsLimit the maximum number of solutions to find before halting the search
+     * @return the current number of solutions found during the search.
+     */
     private int dfs(SearchStatistics statistics, int parentId, int position, int andLevel,int solutionsLimit) {
         Objects.requireNonNull(this.branching, "No branching instruction");
         Objects.requireNonNull(this.treeBuilding, "No tree building instruction");
 
+        // Get the next branch to process
         Branch branch = treeBuilding.get();
         if (branch == null) {
             return 1;
         }
 
+        // Following the branch, start its process
         int n_Solutions = 0;
         if (branch.getVariables() != null && !branch.getVariables().isEmpty()) {
-            //System.out.println("OR");
             n_Solutions = processOrBranch(branch, statistics, parentId, position, andLevel, solutionsLimit);
         } else if (branch.getBranches() != null && !branch.getBranches().isEmpty()){
-            //System.out.println("AND");
             n_Solutions = processAndBranch(branch, statistics, parentId, position, andLevel, solutionsLimit);
         } else {
             throw new IllegalArgumentException("No branch available");
@@ -173,6 +194,18 @@ public class DFSearch_And_PS {
         return n_Solutions;
     }
 
+    /**
+     * Processes an AND branch of the search tree by iterating through its subbranches,
+     * applying depth-first search (DFS) strategies, and updating search statistics.
+     *
+     * @param branch the current branch of the search tree to process, containing its variables and subbranches
+     * @param statistics the object that tracks metrics during the search process
+     * @param parentId the identifier of the parent node in the search tree
+     * @param position the current position of the branch in the search tree
+     * @param andLevel the current AND level in the search tree, used to differentiate between levels in an AND/OR structure
+     * @param solutionsLimit the maximum number of solutions to find before halting the search
+     * @return the product of solutions found for each subbranch of the current AND branch; returns 0 if any subbranch fails to find a solution.
+     */
     private int processAndBranch(Branch branch, SearchStatistics statistics, int parentId, int position, int andLevel, int solutionsLimit){
         statistics.incrAndNodes();
         final int nodeId = currNodeId++;
@@ -182,6 +215,7 @@ public class DFSearch_And_PS {
         final int[] nSolutions = {1};
         int a = 0;
         AtomicReference<Boolean> breaking = new AtomicReference<>(false);
+        // Process each subbranch
         for (SubBranch B : branch.getBranches()) {
             if (this.showSolutions) System.out.println("Depth "+ andLevel +", sub-branch n° " + (a+1) + " \t----------------------");
             a++;
@@ -189,6 +223,7 @@ public class DFSearch_And_PS {
             sm.withNewState(() -> {
                 this.cp.getGraphWithStart().newState(B.getVariables());
                 int solution = 1;
+                // Adjusts the limit of solutions
                 int limit = solutionsLimit;
                 if (solutionsLimit != Integer.MAX_VALUE) {
                     if (nSolutions[0] >= solutionsLimit) {
@@ -198,6 +233,7 @@ public class DFSearch_And_PS {
                         limit = (int) Math.ceil((double) solutionsLimit / nSolutions[0]);
                     }
                 }
+                // Recursively process the variables of the subbranch
                 if (B.getToFix()) {
                     solution = processOrBranch(new Branch(B.getVariables()), statistics, nodeId, position, andLevel+1, limit);
                 } else {
@@ -214,17 +250,31 @@ public class DFSearch_And_PS {
         return nSolutions[0];
     }
 
+    /**
+     * Processes an OR branch of the search tree by evaluating its variables and subbranches,
+     * applying the branching strategies, and updating search statistics as solutions are found.
+     *
+     * @param branch the current branch of the search tree to process, containing its variables and subbranches
+     * @param statistics the object that tracks metrics during the search process
+     * @param parentId the identifier of the parent node in the search tree
+     * @param position the current position of the branch in the search tree
+     * @param andLevel the current AND level in the search tree, used to differentiate between levels in an AND/OR structure
+     * @param solutionsLimit the maximum number of solutions to find before halting the search
+     * @return the number of solutions found within the current OR branch; 0 if no solutions are found.
+     */
     private int processOrBranch(Branch branch, SearchStatistics statistics, int parentId, int position, int andLevel, int solutionsLimit){
         final int nodeId = currNodeId++;
+        // Get the branching Procedure to reduce a variable domaine
         Procedure[] branches = new Procedure[0];
         if (branch.getVariables() != null){
             branches = this.branching.apply(branch.getVariables());
             notifyBranch(parentId,nodeId, position, branch.getVariables().size());
         }
         int pos = 0;
+        // Check for a solution or an AND branch
         if (branches.length == 0) {
             if (this.showSolutions) System.out.println();
-            if (cp.getGraphWithStart().solutionFound()){ // todo check with need newstate
+            if (cp.getGraphWithStart().solutionFound()){
                 if (this.showSolutions) notifySolution(parentId,nodeId, position);
                 return 1;
             } else if (branch.getBranches() == null ){
@@ -234,6 +284,7 @@ public class DFSearch_And_PS {
                 return processAndBranch(new Branch(branch.getBranches()), statistics, nodeId, p, andLevel, solutionsLimit);
             }
         } else {
+            // Process the variables of the branch
             final int[] nSolutions = {0};
             for (Procedure b : branches) {
                 if (nSolutions[0] >= solutionsLimit) {
@@ -243,12 +294,14 @@ public class DFSearch_And_PS {
                 final int p = pos;
                 sm.withNewState(() -> {
                     try {
+                        // Apply the Procedure
                         statistics.incrNodes();
                         b.call();
                         int limite = solutionsLimit;
                         if (solutionsLimit != Integer.MAX_VALUE) {
                             limite = solutionsLimit-nSolutions[0];
                         }
+                        // Continue the recursive search
                         nSolutions[0] += processOrBranch(branch,statistics, nodeId, p, andLevel, limite);
 
                     } catch (InconsistencyException e) {

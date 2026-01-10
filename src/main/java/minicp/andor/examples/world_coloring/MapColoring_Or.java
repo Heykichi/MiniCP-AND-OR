@@ -1,4 +1,4 @@
-package minicp.ANDOR.examples.world_coloring;
+package minicp.andor.examples.world_coloring;
 
 import minicp.cp.Factory;
 import minicp.engine.core.IntVar;
@@ -11,14 +11,25 @@ import java.util.*;
 
 import static minicp.cp.BranchingScheme.firstFail;
 
+/**
+ * OR implementation of the map coloring problem, which uses constraint programming
+ * to assign colors to regions on a map such that no two adjacent regions have the same color.
+ *
+ * Notes:
+ * - The visual representation of the map can be achieved through external charting tools.
+ * - This implementation uses specific text-based file input and does not include error handling for invalid file formats or contents.
+ */
 public class MapColoring_Or {
     public static void main(String[] args) {
-
+        // Instances:
+        // "data/graph_coloring/france"
+        // "data/graph_coloring/world"
         String path = "data/graph_coloring/france";
 
         InputReader reader1 = new InputReader(path+"/names.txt");
         InputReader reader2 = new InputReader(path+"/neighbors.txt");
 
+        // Initializes the instance variables
         Map<String, String> names = new HashMap<>();
         try {
             while (true) {
@@ -29,9 +40,11 @@ public class MapColoring_Or {
         } catch (RuntimeException e) {}
         List<String> index = new ArrayList<>(names.keySet());
 
+        int nColors = 4;
         Solver cp = Factory.makeANDSolver(false);
-        IntVar[] vars = Factory.makeIntVarArray(cp, names.size(), 4);
+        IntVar[] vars = Factory.makeIntVarArray(cp, names.size(), nColors);
 
+        // Initializes the instance constraints
         try {
             while (true) {
                 String input = reader2.getString();
@@ -63,7 +76,7 @@ public class MapColoring_Or {
         SearchStatistics stats = search.solve(statistics -> statistics.numberOfSolutions() == 1);
         long fin = System.nanoTime();
 
-        System.out.format("\nExecution time : %s ms\n", (fin - debut) / 1_000_000);
+        System.out.format("Execution time : %s ms\n", (fin - debut) / 1_000_000);
         System.out.format("Statistics: %s\n", stats);
 
     }

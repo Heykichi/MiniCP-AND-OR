@@ -3,9 +3,22 @@
 
 # README #
 
-* MiniCP technical documentation, exercises, etc 
-can be found at <http://minicp.org>.
+* MiniCP technical documentation, exercises, etc
+  can be found at <http://minicp.org>.
 * MiniCP is a Java project built with Maven (<https://maven.apache.org>).
+
+AND/OR Implementation of MiniCP
+-------------------
+
+- **AND/OR Implementation**:
+    - Located in: [`minicp.andor`](https://github.com/aia-uclouvain/maxicp/tree/main/src/main/java/org/maxicp/cp/examples/raw)
+
+- **AND/OR Search Implementation**:
+    - Located in: [`minicp.andor.search`](https://github.com/aia-uclouvain/maxicp/tree/main/src/main/java/org/maxicp/cp/examples/raw)
+
+- **AND/OR Implementation Examples**:
+    - Located in: [`minicp.andor.examples`](https://github.com/aia-uclouvain/maxicp/tree/main/src/main/java/org/maxicp/cp/examples/raw)
+    - These examples demonstrate how to use MiniCP with the AND/OR search strategy.
 
 
 

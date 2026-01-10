@@ -13,7 +13,7 @@
  * Copyright (c)  2018. by Laurent Michel, Pierre Schaus, Pascal Van Hentenryck
  */
 
-package minicp.ANDOR;
+package minicp.andor;
 
 import minicp.cp.Factory;
 import minicp.engine.core.*;
@@ -25,6 +25,9 @@ import minicp.util.exception.InconsistencyException;
 import java.util.*;
 
 
+/**
+ * Implementation AND/OR of the {@link Solver} interface, adding {@link ConstraintGraph} management to the basic {@link MiniCP} implementation.
+ */
 public class MiniCP_And implements Solver {
 
     private Queue<Constraint> propagationQueue = new ArrayDeque<>();
@@ -119,17 +122,34 @@ public class MiniCP_And implements Solver {
         return "MiniCP(" + sm + ")";
     }
 
+    /**
+     * Retrieves the constraint graph associated with this instance and initializes a new state
+     * in the graph for handling graph modifications.
+     *
+     * @return the updated constraint graph with the newly added state.
+     */
     @Override
     public ConstraintGraph getGraphWithStart() {
         this.graph.newState();
         return this.graph;
     }
 
+    /**
+     * Retrieves the constraint graph associated with this instance.
+     *
+     * @return the constraint graph representing the dependencies and constraints
+     *         in the problem being solved.
+     */
     @Override
     public ConstraintGraph getGraph() {
         return this.graph;
     }
 
+    /**
+     * Retrieves the next unique identifier for the current instance of the solver.
+     *
+     * @return the incremented unique identifier for the solver instance.
+     */
     @Override
     public int getId() {
         id ++;

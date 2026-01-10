@@ -15,11 +15,11 @@
 
 package minicp.cp;
 
-import static minicp.ANDOR.Scheme.*;
-import minicp.ANDOR.DFSearch_And_CS;
-import minicp.ANDOR.DFSearch_And_PS;
-import minicp.ANDOR.MiniCP_And;
-import minicp.ANDOR.Branch;
+import static minicp.andor.Scheme.*;
+
+import minicp.andor.*;
+import minicp.andor.search.DFSearch_And_CS;
+import minicp.andor.search.DFSearch_And_PS;
 import minicp.engine.constraints.*;
 import minicp.engine.core.*;
 import minicp.search.DFSearch;
@@ -224,20 +224,47 @@ public final class Factory {
         return new DFSearch(cp.getStateManager(), branching);
     }
 
+
+
+    /**
+     * Creates and returns an instance of DFSearch_And_PS, an AND/OR DFS search with partial solutions,
+     * by configuring the solver with a tree building strategy and a branching procedure.
+     *
+     * @param cp the solver that will be used for the search
+     * @param treeBuilding a supplier that provides a branching tree structure for the search process
+     * @param branching a function that generate an array of {@link Procedure} that will be used to commit to child nodes
+     * @return a new instance of DFSearch_And_PS initialized with the provided solver and branching.
+     *
+     * @see Scheme
+     */
+    public static DFSearch_And_PS makeAND_Dfs_PS(Solver cp, Supplier<Branch> treeBuilding, Function<Set<IntVar>, Procedure[]> branching) {
+        return new DFSearch_And_PS(cp, treeBuilding, branching);
+    }
+
     public static DFSearch_And_PS makeAND_Dfs_PS(Solver cp, Supplier<Branch> treeBuilding) {
         return new DFSearch_And_PS(cp, treeBuilding, firstOrder());
     }
-    public static DFSearch_And_PS makeAND_Dfs_PS(Solver cp, Supplier<Branch> treeBuilding, Function<Set<IntVar>, Procedure[]> branching) {
-        return new DFSearch_And_PS(cp, treeBuilding, branching);
+
+    /**
+     * Creates and returns an instance of DFSearch_And_CS, an AND/OR DFS search with complete solutions,
+     * by configuring the solver with a tree building strategy and a branching procedure.
+     *
+     * @param cp the solver that will be used for the search
+     * @param treeBuilding a supplier that provides a branching tree structure for the search process
+     * @param branching a function that generate an array of {@link Procedure} that will be used to commit to child nodes
+     * @return a new instance of DFSearch_And_CS initialized with the provided solver, tree-building strategy, and branching.
+     *
+     * @see Scheme
+     */
+    public static DFSearch_And_CS makeAND_Dfs_CS(Solver cp, Supplier<Branch> treeBuilding, Function<Set<IntVar>, Procedure[]> branching) {
+        return new DFSearch_And_CS(cp, treeBuilding, branching);
     }
 
     public static DFSearch_And_CS makeAND_Dfs_CS(Solver cp, Supplier<Branch> treeBuilding) {
         return new DFSearch_And_CS(cp, treeBuilding, firstOrder());
     }
 
-    public static DFSearch_And_CS makeAND_Dfs_CS(Solver cp, Supplier<Branch> treeBuilding, Function<Set<IntVar>, Procedure[]> branching) {
-        return new DFSearch_And_CS(cp, treeBuilding, branching);
-    }
+
 
     // -------------- constraints -----------------------
 

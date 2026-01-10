@@ -15,7 +15,7 @@
 
 package minicp.search;
 
-import minicp.ANDOR.SlicedTable;
+import minicp.andor.SlicedTable;
 
 import java.util.List;
 import java.util.Map;

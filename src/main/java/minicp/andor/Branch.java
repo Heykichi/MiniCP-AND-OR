@@ -1,4 +1,4 @@
-package minicp.ANDOR;
+package minicp.andor;
 
 import minicp.engine.core.IntVar;
 
@@ -7,6 +7,11 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
+/**
+ * The Branch class is a structure that represents a part of the search tree and manages a set of variables and their associated subbranches.
+ * It provides constructors to initializing the branch with different combinations of variables and subbranches.
+ * This class is primarily used to organize and manipulate branches of search trees within a constraint-solving context.
+ */
 public class Branch {
 
     private Set<IntVar> variables = null;
